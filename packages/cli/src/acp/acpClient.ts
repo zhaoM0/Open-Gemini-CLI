@@ -129,6 +129,26 @@ export class GeminiAgent {
         },
       },
       {
+        id: AuthType.USE_OPENAI,
+        name: 'OpenAI API key',
+        description: 'Use an API key with OpenAI-compatible models',
+        _meta: {
+          'api-key': {
+            provider: 'openai',
+          },
+        },
+      },
+      {
+        id: AuthType.USE_ANTHROPIC,
+        name: 'Anthropic API key',
+        description: 'Use an API key with Anthropic-compatible models',
+        _meta: {
+          'api-key': {
+            provider: 'anthropic',
+          },
+        },
+      },
+      {
         id: AuthType.USE_VERTEX_AI,
         name: 'Vertex AI',
         description: 'Use an API key with Vertex AI GenAI API',

@@ -208,7 +208,7 @@ describe('GeminiAgent', () => {
     });
 
     expect(response.protocolVersion).toBe(acp.PROTOCOL_VERSION);
-    expect(response.authMethods).toHaveLength(4);
+    expect(response.authMethods).toHaveLength(6);
     const gatewayAuth = response.authMethods?.find(
       (m) => m.id === AuthType.GATEWAY,
     );
@@ -224,6 +224,22 @@ describe('GeminiAgent', () => {
     expect(geminiAuth?._meta).toEqual({
       'api-key': {
         provider: 'google',
+      },
+    });
+    const openaiAuth = response.authMethods?.find(
+      (m) => m.id === AuthType.USE_OPENAI,
+    );
+    expect(openaiAuth?._meta).toEqual({
+      'api-key': {
+        provider: 'openai',
+      },
+    });
+    const anthropicAuth = response.authMethods?.find(
+      (m) => m.id === AuthType.USE_ANTHROPIC,
+    );
+    expect(anthropicAuth?._meta).toEqual({
+      'api-key': {
+        provider: 'anthropic',
       },
     });
     expect(response.agentCapabilities?.loadSession).toBe(true);
