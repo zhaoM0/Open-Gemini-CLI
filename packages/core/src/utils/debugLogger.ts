@@ -67,3 +67,13 @@ class DebugLogger {
 }
 
 export const debugLogger = new DebugLogger();
+
+// TODO(koblod): Replace this temporary scoped logger shim with the final logger API.
+export function createDebugLogger(scope: string) {
+  return {
+    log: (...args: unknown[]) => debugLogger.log(`[${scope}]`, ...args),
+    warn: (...args: unknown[]) => debugLogger.warn(`[${scope}]`, ...args),
+    error: (...args: unknown[]) => debugLogger.error(`[${scope}]`, ...args),
+    debug: (...args: unknown[]) => debugLogger.debug(`[${scope}]`, ...args),
+  };
+}
