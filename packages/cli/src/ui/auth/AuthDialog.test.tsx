@@ -81,6 +81,8 @@ describe('AuthDialog', () => {
     vi.stubEnv('GEMINI_CLI_USE_COMPUTE_ADC', undefined as unknown as string);
     vi.stubEnv('GEMINI_DEFAULT_AUTH_TYPE', undefined as unknown as string);
     vi.stubEnv('GEMINI_API_KEY', undefined as unknown as string);
+    vi.stubEnv('OPENAI_API_KEY', undefined as unknown as string);
+    vi.stubEnv('ANTHROPIC_API_KEY', undefined as unknown as string);
 
     props = {
       config: {
@@ -157,6 +159,20 @@ describe('AuthDialog', () => {
         unmount();
       },
     );
+
+    it('hides Google, Gemini API key, and Vertex AI options by default', async () => {
+      const { waitUntilReady, unmount } = renderWithProviders(
+        <AuthDialog {...props} />,
+      );
+      await waitUntilReady();
+      const items = mockedRadioButtonSelect.mock.calls[0][0].items;
+
+      expect(items.map((item: { value: AuthType }) => item.value)).toEqual([
+        AuthType.USE_OPENAI,
+        AuthType.USE_ANTHROPIC,
+      ]);
+      unmount();
+    });
   });
 
   it('filters auth types when enforcedType is set', async () => {
@@ -189,27 +205,41 @@ describe('AuthDialog', () => {
           props.settings.merged.security.auth.selectedType =
             AuthType.USE_VERTEX_AI;
         },
-        expected: AuthType.USE_VERTEX_AI,
-        desc: 'from settings',
+        expected: AuthType.USE_OPENAI,
+        desc: 'falls back when selected hidden auth type is in settings',
       },
       {
         setup: () => {
           vi.stubEnv('GEMINI_DEFAULT_AUTH_TYPE', AuthType.USE_GEMINI);
         },
-        expected: AuthType.USE_GEMINI,
-        desc: 'from GEMINI_DEFAULT_AUTH_TYPE env var',
+        expected: AuthType.USE_OPENAI,
+        desc: 'falls back when GEMINI_DEFAULT_AUTH_TYPE points to a hidden auth type',
       },
       {
         setup: () => {
           vi.stubEnv('GEMINI_API_KEY', 'test-key');
         },
-        expected: AuthType.USE_GEMINI,
-        desc: 'from GEMINI_API_KEY env var',
+        expected: AuthType.USE_OPENAI,
+        desc: 'falls back when GEMINI_API_KEY implies a hidden auth type',
+      },
+      {
+        setup: () => {
+          vi.stubEnv('OPENAI_API_KEY', 'test-openai-key');
+        },
+        expected: AuthType.USE_OPENAI,
+        desc: 'from OPENAI_API_KEY env var',
+      },
+      {
+        setup: () => {
+          vi.stubEnv('ANTHROPIC_API_KEY', 'test-anthropic-key');
+        },
+        expected: AuthType.USE_ANTHROPIC,
+        desc: 'from ANTHROPIC_API_KEY env var',
       },
       {
         setup: () => {},
-        expected: AuthType.LOGIN_WITH_GOOGLE,
-        desc: 'defaults to Login with Google',
+        expected: AuthType.USE_OPENAI,
+        desc: 'defaults to first visible auth type',
       },
     ])('selects initial auth type $desc', async ({ setup, expected }) => {
       setup();
@@ -323,6 +353,23 @@ describe('AuthDialog', () => {
       const { onSelect: handleAuthSelect } =
         mockedRadioButtonSelect.mock.calls[0][0];
       await handleAuthSelect(AuthType.USE_GEMINI);
+
+      expect(props.setAuthState).toHaveBeenCalledWith(
+        AuthState.AwaitingApiKeyInput,
+      );
+      unmount();
+    });
+
+    it('shows provider config dialog when OpenAI auth is selected', async () => {
+      mockedValidateAuthMethod.mockReturnValue(null);
+
+      const { waitUntilReady, unmount } = renderWithProviders(
+        <AuthDialog {...props} />,
+      );
+      await waitUntilReady();
+      const { onSelect: handleAuthSelect } =
+        mockedRadioButtonSelect.mock.calls[0][0];
+      await handleAuthSelect(AuthType.USE_OPENAI);
 
       expect(props.setAuthState).toHaveBeenCalledWith(
         AuthState.AwaitingApiKeyInput,

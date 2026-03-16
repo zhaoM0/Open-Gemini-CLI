@@ -45,6 +45,8 @@ describe('useAuth', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     delete process.env['GEMINI_API_KEY'];
+    delete process.env['OPENAI_API_KEY'];
+    delete process.env['ANTHROPIC_API_KEY'];
     delete process.env['GEMINI_DEFAULT_AUTH_TYPE'];
   });
 
@@ -100,6 +102,22 @@ describe('useAuth', () => {
 
       const error = validateAuthMethodWithSettings(
         AuthType.USE_GEMINI,
+        settings,
+      );
+      expect(error).toBeNull();
+    });
+
+    it('should return null if authType is USE_OPENAI', () => {
+      const settings = {
+        merged: {
+          security: {
+            auth: {},
+          },
+        },
+      } as LoadedSettings;
+
+      const error = validateAuthMethodWithSettings(
+        AuthType.USE_OPENAI,
         settings,
       );
       expect(error).toBeNull();
@@ -180,10 +198,38 @@ describe('useAuth', () => {
       });
     });
 
+    it('should include OpenAI and Anthropic hints when env keys exist', async () => {
+      process.env['OPENAI_API_KEY'] = 'openai-key';
+      process.env['ANTHROPIC_API_KEY'] = 'anthropic-key';
+      const { result } = renderHook(() =>
+        useAuthCommand(createSettings(undefined), mockConfig),
+      );
+
+      await waitFor(() => {
+        expect(result.current.authError).toContain(
+          'Existing API key detected (OPENAI_API_KEY)',
+        );
+        expect(result.current.authError).toContain(
+          'Existing API key detected (ANTHROPIC_API_KEY)',
+        );
+        expect(result.current.authState).toBe(AuthState.Updating);
+      });
+    });
+
     it('should transition to AwaitingApiKeyInput if USE_GEMINI and no key found', async () => {
       mockLoadApiKey.mockResolvedValue(null);
       const { result } = renderHook(() =>
         useAuthCommand(createSettings(AuthType.USE_GEMINI), mockConfig),
+      );
+
+      await waitFor(() => {
+        expect(result.current.authState).toBe(AuthState.AwaitingApiKeyInput);
+      });
+    });
+
+    it('should transition to AwaitingApiKeyInput if USE_OPENAI and no key found', async () => {
+      const { result } = renderHook(() =>
+        useAuthCommand(createSettings(AuthType.USE_OPENAI), mockConfig),
       );
 
       await waitFor(() => {

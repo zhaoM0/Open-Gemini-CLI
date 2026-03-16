@@ -18,6 +18,7 @@ import {
   AuthType,
   clearCachedCredentialFile,
   type Config,
+  getAuthTypeFromEnv,
 } from '@google/gemini-cli-core';
 import { useKeypress } from '../hooks/useKeypress.js';
 import { AuthState } from '../types.js';
@@ -32,6 +33,12 @@ interface AuthDialogProps {
   onAuthError: (error: string | null) => void;
   setAuthContext: (context: { requiresRestart?: boolean }) => void;
 }
+
+const HIDDEN_AUTH_TYPES = new Set<AuthType>([
+  AuthType.LOGIN_WITH_GOOGLE,
+  AuthType.USE_GEMINI,
+  AuthType.USE_VERTEX_AI,
+]);
 
 export function AuthDialog({
   config,
@@ -71,16 +78,29 @@ export function AuthDialog({
       key: AuthType.USE_GEMINI,
     },
     {
+      label: 'Use OpenAI API Key',
+      value: AuthType.USE_OPENAI,
+      key: AuthType.USE_OPENAI,
+    },
+    {
+      label: 'Use Anthropic API Key',
+      value: AuthType.USE_ANTHROPIC,
+      key: AuthType.USE_ANTHROPIC,
+    },
+    {
       label: 'Vertex AI',
       value: AuthType.USE_VERTEX_AI,
       key: AuthType.USE_VERTEX_AI,
     },
   ];
 
-  if (settings.merged.security.auth.enforcedType) {
+  const enforcedType = settings.merged.security.auth.enforcedType;
+  if (enforcedType) {
     items = items.filter(
-      (item) => item.value === settings.merged.security.auth.enforcedType,
+      (item) => item.value === enforcedType,
     );
+  } else {
+    items = items.filter((item) => !HIDDEN_AUTH_TYPES.has(item.value));
   }
 
   let defaultAuthType = null;
@@ -93,6 +113,13 @@ export function AuthDialog({
     // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
     defaultAuthType = defaultAuthTypeEnv as AuthType;
   }
+  const envDefaultAuthType = getAuthTypeFromEnv();
+  const availableEnvDefaultAuthType =
+    envDefaultAuthType &&
+    items.some((item) => item.value === envDefaultAuthType)
+      ? envDefaultAuthType
+      : undefined;
+  const fallbackAuthType = items[0]?.value;
 
   let initialAuthIndex = items.findIndex((item) => {
     if (settings.merged.security.auth.selectedType) {
@@ -103,13 +130,16 @@ export function AuthDialog({
       return item.value === defaultAuthType;
     }
 
-    if (process.env['GEMINI_API_KEY']) {
-      return item.value === AuthType.USE_GEMINI;
+    if (availableEnvDefaultAuthType) {
+      return item.value === availableEnvDefaultAuthType;
     }
 
-    return item.value === AuthType.LOGIN_WITH_GOOGLE;
+    return item.value === fallbackAuthType;
   });
-  if (settings.merged.security.auth.enforcedType) {
+  if (initialAuthIndex < 0) {
+    initialAuthIndex = 0;
+  }
+  if (enforcedType) {
     initialAuthIndex = 0;
   }
 
@@ -144,6 +174,13 @@ export function AuthDialog({
             setAuthState(AuthState.AwaitingApiKeyInput);
             return;
           }
+        }
+        if (
+          authType === AuthType.USE_OPENAI ||
+          authType === AuthType.USE_ANTHROPIC
+        ) {
+          setAuthState(AuthState.AwaitingApiKeyInput);
+          return;
         }
       }
       setAuthState(AuthState.Unauthenticated);

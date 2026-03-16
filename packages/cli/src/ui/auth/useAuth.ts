@@ -18,6 +18,41 @@ import { getErrorMessage } from '@google/gemini-cli-core';
 import { AuthState } from '../types.js';
 import { validateAuthMethod } from '../../config/auth.js';
 
+const API_KEY_AUTH_HINTS: ReadonlyArray<{
+  authType: AuthType;
+  envVar: string;
+  label: string;
+}> = [
+  {
+    authType: AuthType.USE_GEMINI,
+    envVar: 'GEMINI_API_KEY',
+    label: 'Gemini API Key',
+  },
+  {
+    authType: AuthType.USE_OPENAI,
+    envVar: 'OPENAI_API_KEY',
+    label: 'OpenAI API Key',
+  },
+  {
+    authType: AuthType.USE_ANTHROPIC,
+    envVar: 'ANTHROPIC_API_KEY',
+    label: 'Anthropic API Key',
+  },
+];
+
+function buildApiKeySelectionHint(): string | null {
+  const hints = API_KEY_AUTH_HINTS.filter(({ envVar }) => !!process.env[envVar])
+    .map(
+      ({ envVar, label }) =>
+        `Existing API key detected (${envVar}). Select "${label}" option to use it.`,
+    );
+
+  if (hints.length === 0) {
+    return null;
+  }
+  return hints.join('\n');
+}
+
 export function validateAuthMethodWithSettings(
   authType: AuthType,
   settings: LoadedSettings,
@@ -29,8 +64,12 @@ export function validateAuthMethodWithSettings(
   if (settings.merged.security.auth.useExternal) {
     return null;
   }
-  // If using Gemini API key, we don't validate it here as we might need to prompt for it.
-  if (authType === AuthType.USE_GEMINI) {
+  // API key providers are validated after prompting in the auth panel.
+  if (
+    authType === AuthType.USE_GEMINI ||
+    authType === AuthType.USE_OPENAI ||
+    authType === AuthType.USE_ANTHROPIC
+  ) {
     return null;
   }
   return validateAuthMethod(authType);
@@ -93,13 +132,7 @@ export const useAuthCommand = (
 
       const authType = settings.merged.security.auth.selectedType;
       if (!authType) {
-        if (process.env['GEMINI_API_KEY']) {
-          onAuthError(
-            'Existing API key detected (GEMINI_API_KEY). Select "Gemini API Key" option to use it.',
-          );
-        } else {
-          onAuthError('No authentication method selected.');
-        }
+        onAuthError(buildApiKeySelectionHint() ?? 'No authentication method selected.');
         return;
       }
 
@@ -109,6 +142,17 @@ export const useAuthCommand = (
           setAuthState(AuthState.AwaitingApiKeyInput);
           return;
         }
+      }
+      if (authType === AuthType.USE_OPENAI && !process.env['OPENAI_API_KEY']) {
+        setAuthState(AuthState.AwaitingApiKeyInput);
+        return;
+      }
+      if (
+        authType === AuthType.USE_ANTHROPIC &&
+        !process.env['ANTHROPIC_API_KEY']
+      ) {
+        setAuthState(AuthState.AwaitingApiKeyInput);
+        return;
       }
 
       const error = validateAuthMethodWithSettings(authType, settings);
