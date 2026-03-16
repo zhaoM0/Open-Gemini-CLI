@@ -221,6 +221,26 @@ export class LoggingContentGenerator implements ContentGenerator {
       }
     }
 
+    if (genConfig?.authType === 'openai') {
+      const openAIUrl = new URL(
+        genConfig.baseUrl || 'https://api.openai.com/v1',
+      );
+      return {
+        address: openAIUrl.hostname,
+        port: openAIUrl.port ? parseInt(openAIUrl.port, 10) : 443,
+      };
+    }
+
+    if (genConfig?.authType === 'anthropic') {
+      const anthropicUrl = new URL(
+        genConfig.baseUrl || 'https://api.anthropic.com/v1',
+      );
+      return {
+        address: anthropicUrl.hostname,
+        port: anthropicUrl.port ? parseInt(anthropicUrl.port, 10) : 443,
+      };
+    }
+
     // Case 3: Default to the public Gemini API endpoint.
     // This is used when an API key is provided but not for Vertex AI.
     return { address: `generativelanguage.googleapis.com`, port: 443 };

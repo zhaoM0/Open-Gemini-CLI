@@ -2204,6 +2204,10 @@ export class Config implements McpContext {
     return this.proxy;
   }
 
+  getCliVersion(): string | undefined {
+    return process.env['CLI_VERSION'];
+  }
+
   getWorkingDir(): string {
     return this.cwd;
   }

@@ -152,6 +152,30 @@ describe('createContentGenerator', () => {
     );
   });
 
+  it('should create an OpenAI content generator', async () => {
+    const generator = await createContentGenerator(
+      {
+        apiKey: 'test-openai-key',
+        authType: AuthType.USE_OPENAI,
+      },
+      mockConfig,
+    );
+
+    expect(generator).toBeInstanceOf(LoggingContentGenerator);
+  });
+
+  it('should create an Anthropic content generator', async () => {
+    const generator = await createContentGenerator(
+      {
+        apiKey: 'test-anthropic-key',
+        authType: AuthType.USE_ANTHROPIC,
+      },
+      mockConfig,
+    );
+
+    expect(generator).toBeInstanceOf(LoggingContentGenerator);
+  });
+
   it('should include custom headers from GEMINI_CLI_CUSTOM_HEADERS for Code Assist requests', async () => {
     const mockGenerator = {} as unknown as ContentGenerator;
     vi.mocked(createCodeAssistContentGenerator).mockResolvedValue(
@@ -524,6 +548,32 @@ describe('createContentGeneratorConfig', () => {
     );
     expect(config.apiKey).toBeUndefined();
     expect(config.vertexai).toBeUndefined();
+  });
+
+  it('should configure for OpenAI using OPENAI_API_KEY when set', async () => {
+    vi.stubEnv('OPENAI_API_KEY', 'env-openai-key');
+    vi.stubEnv('OPENAI_BASE_URL', 'https://example-openai.local/v1');
+    vi.stubEnv('OPENAI_MODEL_NAME', 'gpt-4.1');
+    const config = await createContentGeneratorConfig(
+      mockConfig,
+      AuthType.USE_OPENAI,
+    );
+    expect(config.apiKey).toBe('env-openai-key');
+    expect(config.baseUrl).toBe('https://example-openai.local/v1');
+    expect(config.model).toBe('gpt-4.1');
+  });
+
+  it('should configure for Anthropic using ANTHROPIC_API_KEY when set', async () => {
+    vi.stubEnv('ANTHROPIC_API_KEY', 'env-anthropic-key');
+    vi.stubEnv('ANTHROPIC_BASE_URL', 'https://example-anthropic.local/v1');
+    vi.stubEnv('ANTHROPIC_MODEL_NAME', 'claude-3-7-sonnet');
+    const config = await createContentGeneratorConfig(
+      mockConfig,
+      AuthType.USE_ANTHROPIC,
+    );
+    expect(config.apiKey).toBe('env-anthropic-key');
+    expect(config.baseUrl).toBe('https://example-anthropic.local/v1');
+    expect(config.model).toBe('claude-3-7-sonnet');
   });
 
   it('should configure for Vertex AI using GOOGLE_API_KEY when set', async () => {

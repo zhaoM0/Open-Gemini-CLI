@@ -16,6 +16,7 @@ import type { Config } from '../config/config.js';
 import type { ContentGenerator, AuthType } from './contentGenerator.js';
 import { handleFallback } from '../fallback/handler.js';
 import { getResponseText } from '../utils/partUtils.js';
+import { getFunctionCalls } from '../utils/generateContentResponseUtilities.js';
 import { reportError } from '../utils/errorReporting.js';
 import { getErrorMessage } from '../utils/errors.js';
 import { logMalformedJsonResponse } from '../telemetry/loggers.js';
@@ -132,6 +133,10 @@ export class BaseLlmClient {
     const shouldRetryOnContent = (response: GenerateContentResponse) => {
       const text = getResponseText(response)?.trim();
       if (!text) {
+        const functionCalls = getFunctionCalls(response);
+        if (functionCalls && functionCalls.length > 0) {
+          return false;
+        }
         return true; // Retry on empty response
       }
       try {
@@ -162,6 +167,20 @@ export class BaseLlmClient {
     );
 
     // If we are here, the content is valid (not empty and parsable).
+    const functionCalls = getFunctionCalls(result);
+    if (functionCalls && functionCalls.length > 0) {
+      const schemaCall = functionCalls.find(
+        (call) => call.name === 'respond_in_schema',
+      );
+      if (schemaCall?.args && typeof schemaCall.args === 'object') {
+        return schemaCall.args;
+      }
+      const firstArgs = functionCalls[0]?.args;
+      if (firstArgs && typeof firstArgs === 'object') {
+        return firstArgs;
+      }
+    }
+
     // eslint-disable-next-line @typescript-eslint/no-unsafe-return
     return JSON.parse(
       this.cleanJsonResponse(getResponseText(result)!.trim(), model),

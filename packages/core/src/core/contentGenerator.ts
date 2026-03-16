@@ -57,6 +57,8 @@ export enum AuthType {
   LOGIN_WITH_GOOGLE = 'oauth-personal',
   USE_GEMINI = 'gemini-api-key',
   USE_VERTEX_AI = 'vertex-ai',
+  USE_OPENAI = 'openai',
+  USE_ANTHROPIC = 'anthropic',
   LEGACY_CLOUD_SHELL = 'cloud-shell',
   COMPUTE_ADC = 'compute-default-credentials',
   GATEWAY = 'gateway',
@@ -80,6 +82,12 @@ export function getAuthTypeFromEnv(): AuthType | undefined {
   if (process.env['GEMINI_API_KEY']) {
     return AuthType.USE_GEMINI;
   }
+  if (process.env['OPENAI_API_KEY']) {
+    return AuthType.USE_OPENAI;
+  }
+  if (process.env['ANTHROPIC_API_KEY']) {
+    return AuthType.USE_ANTHROPIC;
+  }
   if (
     process.env['CLOUD_SHELL'] === 'true' ||
     process.env['GEMINI_CLI_USE_COMPUTE_ADC'] === 'true'
@@ -89,13 +97,47 @@ export function getAuthTypeFromEnv(): AuthType | undefined {
   return undefined;
 }
 
+export type InputModalities = {
+  image?: boolean;
+  pdf?: boolean;
+  audio?: boolean;
+  video?: boolean;
+};
+
+export type ContentGeneratorSamplingParams = {
+  temperature?: number;
+  max_tokens?: number;
+  top_p?: number;
+  top_k?: number;
+  repetition_penalty?: number;
+  presence_penalty?: number;
+  frequency_penalty?: number;
+};
+
+export type ContentGeneratorReasoningConfig =
+  | false
+  | {
+      effort?: 'low' | 'medium' | 'high';
+      budget_tokens?: number;
+      [key: string]: unknown;
+    };
+
 export type ContentGeneratorConfig = {
+  model?: string;
   apiKey?: string;
   vertexai?: boolean;
   authType?: AuthType;
   proxy?: string;
   baseUrl?: string;
+  timeout?: number;
+  maxRetries?: number;
   customHeaders?: Record<string, string>;
+  samplingParams?: ContentGeneratorSamplingParams;
+  schemaCompliance?: 'auto' | 'strict' | 'none';
+  modalities?: InputModalities;
+  reasoning?: ContentGeneratorReasoningConfig;
+  enableCacheControl?: boolean;
+  extra_body?: Record<string, unknown>;
 };
 
 export async function createContentGeneratorConfig(
@@ -110,12 +152,20 @@ export async function createContentGeneratorConfig(
     process.env['GEMINI_API_KEY'] ||
     (await loadApiKey()) ||
     undefined;
+  const openAIApiKey = apiKey || process.env['OPENAI_API_KEY'] || undefined;
+  const anthropicApiKey =
+    apiKey || process.env['ANTHROPIC_API_KEY'] || undefined;
   const googleApiKey = process.env['GOOGLE_API_KEY'] || undefined;
   const googleCloudProject =
     process.env['GOOGLE_CLOUD_PROJECT'] ||
     process.env['GOOGLE_CLOUD_PROJECT_ID'] ||
     undefined;
   const googleCloudLocation = process.env['GOOGLE_CLOUD_LOCATION'] || undefined;
+  const openAIBaseUrl = baseUrl || process.env['OPENAI_BASE_URL'] || undefined;
+  const openAIModelName = process.env['OPENAI_MODEL_NAME'] || undefined;
+  const anthropicBaseUrl =
+    baseUrl || process.env['ANTHROPIC_BASE_URL'] || undefined;
+  const anthropicModelName = process.env['ANTHROPIC_MODEL_NAME'] || undefined;
 
   const contentGeneratorConfig: ContentGeneratorConfig = {
     authType,
@@ -135,7 +185,20 @@ export async function createContentGeneratorConfig(
   if (authType === AuthType.USE_GEMINI && geminiApiKey) {
     contentGeneratorConfig.apiKey = geminiApiKey;
     contentGeneratorConfig.vertexai = false;
+    return contentGeneratorConfig;
+  }
 
+  if (authType === AuthType.USE_OPENAI && openAIApiKey) {
+    contentGeneratorConfig.apiKey = openAIApiKey;
+    contentGeneratorConfig.baseUrl = openAIBaseUrl;
+    contentGeneratorConfig.model = openAIModelName;
+    return contentGeneratorConfig;
+  }
+
+  if (authType === AuthType.USE_ANTHROPIC && anthropicApiKey) {
+    contentGeneratorConfig.apiKey = anthropicApiKey;
+    contentGeneratorConfig.baseUrl = anthropicBaseUrl;
+    contentGeneratorConfig.model = anthropicModelName;
     return contentGeneratorConfig;
   }
 
@@ -145,7 +208,6 @@ export async function createContentGeneratorConfig(
   ) {
     contentGeneratorConfig.apiKey = googleApiKey;
     contentGeneratorConfig.vertexai = true;
-
     return contentGeneratorConfig;
   }
 
@@ -164,13 +226,36 @@ export async function createContentGenerator(
       );
       return new LoggingContentGenerator(fakeGenerator, gcConfig);
     }
+    if (config.authType === AuthType.USE_OPENAI) {
+      const { createOpenAIContentGenerator } = await import(
+        './openaiContentGenerator/index.js'
+      );
+      return new LoggingContentGenerator(
+        createOpenAIContentGenerator(config, gcConfig),
+        gcConfig,
+      );
+    }
+    if (config.authType === AuthType.USE_ANTHROPIC) {
+      const { createAnthropicContentGenerator } = await import(
+        './anthropicContentGenerator/index.js'
+      );
+      return new LoggingContentGenerator(
+        createAnthropicContentGenerator(config, gcConfig),
+        gcConfig,
+      );
+    }
     const version = await getVersion();
-    const model = resolveModel(
-      gcConfig.getModel(),
+    const model =
       config.authType === AuthType.USE_GEMINI ||
-        config.authType === AuthType.USE_VERTEX_AI ||
-        ((await gcConfig.getGemini31Launched?.()) ?? false),
-    );
+      config.authType === AuthType.USE_VERTEX_AI ||
+      config.authType === AuthType.GATEWAY
+        ? resolveModel(
+            gcConfig.getModel(),
+            config.authType === AuthType.USE_GEMINI ||
+              config.authType === AuthType.USE_VERTEX_AI ||
+              ((await gcConfig.getGemini31Launched?.()) ?? false),
+          )
+        : gcConfig.getModel();
     const customHeadersEnv =
       process.env['GEMINI_CLI_CUSTOM_HEADERS'] || undefined;
     const userAgent = `GeminiCLI/${version}/${model} (${process.platform}; ${process.arch})`;
