@@ -593,6 +593,21 @@ describe('Server Config (config.ts)', () => {
         config.getGeminiClient().stripThoughtsFromHistory,
       ).not.toHaveBeenCalledWith();
     });
+
+    it('should not rewrite the selected model when refreshing OpenAI auth', async () => {
+      const config = new Config(baseParams);
+
+      vi.mocked(createContentGeneratorConfig).mockImplementation(
+        async (_: Config, authType: AuthType | undefined) =>
+          ({
+            authType,
+          }) as Partial<ContentGeneratorConfig> as ContentGeneratorConfig,
+      );
+
+      await config.refreshAuth(AuthType.USE_OPENAI);
+
+      expect(config.getModel()).toBe(DEFAULT_GEMINI_MODEL);
+    });
   });
 
   it('Config constructor should store userMemory correctly', () => {

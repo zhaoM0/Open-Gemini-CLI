@@ -227,7 +227,7 @@ const SETTINGS_SCHEMA = {
         label: 'Enable Auto Update',
         category: 'General',
         requiresRestart: false,
-        default: true,
+        default: false,
         description: 'Enable automatic updates.',
         showInDialog: true,
       },
@@ -1613,6 +1613,209 @@ const SETTINGS_SCHEMA = {
             requiresRestart: true,
             default: undefined as boolean | undefined,
             description: 'Whether to use an external authentication flow.',
+            showInDialog: false,
+          },
+          providerConfig: {
+            type: 'object',
+            label: 'Provider Config',
+            category: 'Security',
+            requiresRestart: true,
+            default: undefined as
+              | {
+                  apiKey?: string;
+                  baseUrl?: string;
+                  modelName?: string;
+                }
+              | undefined,
+            description:
+              'Legacy shared provider config. Deprecated in favor of security.auth.openai and security.auth.anthropic.',
+            showInDialog: false,
+            properties: {
+              apiKey: {
+                type: 'string',
+                label: 'Provider API Key',
+                category: 'Security',
+                requiresRestart: true,
+                default: undefined as string | undefined,
+                description:
+                  'Legacy shared provider API key. Deprecated in favor of provider-specific auth config.',
+                showInDialog: false,
+              },
+              baseUrl: {
+                type: 'string',
+                label: 'Provider Base URL',
+                category: 'Security',
+                requiresRestart: true,
+                default: undefined as string | undefined,
+                description:
+                  'Legacy shared provider base URL. Deprecated in favor of provider-specific auth config.',
+                showInDialog: false,
+              },
+              modelName: {
+                type: 'string',
+                label: 'Provider Model Name',
+                category: 'Security',
+                requiresRestart: true,
+                default: undefined as string | undefined,
+                description:
+                  'Legacy shared provider model name. Deprecated in favor of provider-specific auth config.',
+                showInDialog: false,
+              },
+            },
+          },
+          openai: {
+            type: 'object',
+            label: 'OpenAI Auth Config',
+            category: 'Security',
+            requiresRestart: true,
+            default: undefined as
+              | {
+                  apiKey?: string;
+                  baseUrl?: string;
+                  modelName?: string;
+                }
+              | undefined,
+            description:
+              'Persisted config for the OpenAI-compatible provider.',
+            showInDialog: false,
+            properties: {
+              apiKey: {
+                type: 'string',
+                label: 'OpenAI API Key',
+                category: 'Security',
+                requiresRestart: true,
+                default: undefined as string | undefined,
+                description: 'Persisted API key for the OpenAI-compatible provider.',
+                showInDialog: false,
+              },
+              baseUrl: {
+                type: 'string',
+                label: 'OpenAI Base URL',
+                category: 'Security',
+                requiresRestart: true,
+                default: undefined as string | undefined,
+                description:
+                  'Persisted base URL for the OpenAI-compatible provider.',
+                showInDialog: false,
+              },
+              modelName: {
+                type: 'string',
+                label: 'OpenAI Model Name',
+                category: 'Security',
+                requiresRestart: true,
+                default: undefined as string | undefined,
+                description:
+                  'Persisted model name for the OpenAI-compatible provider.',
+                showInDialog: false,
+              },
+            },
+          },
+          anthropic: {
+            type: 'object',
+            label: 'Anthropic Auth Config',
+            category: 'Security',
+            requiresRestart: true,
+            default: undefined as
+              | {
+                  apiKey?: string;
+                  baseUrl?: string;
+                  modelName?: string;
+                }
+              | undefined,
+            description:
+              'Persisted config for the Anthropic-compatible provider.',
+            showInDialog: false,
+            properties: {
+              apiKey: {
+                type: 'string',
+                label: 'Anthropic API Key',
+                category: 'Security',
+                requiresRestart: true,
+                default: undefined as string | undefined,
+                description:
+                  'Persisted API key for the Anthropic-compatible provider.',
+                showInDialog: false,
+              },
+              baseUrl: {
+                type: 'string',
+                label: 'Anthropic Base URL',
+                category: 'Security',
+                requiresRestart: true,
+                default: undefined as string | undefined,
+                description:
+                  'Persisted base URL for the Anthropic-compatible provider.',
+                showInDialog: false,
+              },
+              modelName: {
+                type: 'string',
+                label: 'Anthropic Model Name',
+                category: 'Security',
+                requiresRestart: true,
+                default: undefined as string | undefined,
+                description:
+                  'Persisted model name for the Anthropic-compatible provider.',
+                showInDialog: false,
+              },
+            },
+          },
+          openaiApiKey: {
+            type: 'string',
+            label: 'OpenAI API Key',
+            category: 'Security',
+            requiresRestart: true,
+            default: undefined as string | undefined,
+            description:
+              'Legacy persisted OpenAI API key. Deprecated in favor of security.auth.openai.',
+            showInDialog: false,
+          },
+          openaiBaseUrl: {
+            type: 'string',
+            label: 'OpenAI Base URL',
+            category: 'Security',
+            requiresRestart: true,
+            default: undefined as string | undefined,
+            description:
+              'Legacy persisted OpenAI base URL. Deprecated in favor of security.auth.openai.',
+            showInDialog: false,
+          },
+          openaiModelName: {
+            type: 'string',
+            label: 'OpenAI Model Name',
+            category: 'Security',
+            requiresRestart: true,
+            default: undefined as string | undefined,
+            description:
+              'Legacy persisted OpenAI model name. Deprecated in favor of security.auth.openai.',
+            showInDialog: false,
+          },
+          anthropicApiKey: {
+            type: 'string',
+            label: 'Anthropic API Key',
+            category: 'Security',
+            requiresRestart: true,
+            default: undefined as string | undefined,
+            description:
+              'Legacy persisted Anthropic API key. Deprecated in favor of security.auth.anthropic.',
+            showInDialog: false,
+          },
+          anthropicBaseUrl: {
+            type: 'string',
+            label: 'Anthropic Base URL',
+            category: 'Security',
+            requiresRestart: true,
+            default: undefined as string | undefined,
+            description:
+              'Legacy persisted Anthropic base URL. Deprecated in favor of security.auth.anthropic.',
+            showInDialog: false,
+          },
+          anthropicModelName: {
+            type: 'string',
+            label: 'Anthropic Model Name',
+            category: 'Security',
+            requiresRestart: true,
+            default: undefined as string | undefined,
+            description:
+              'Legacy persisted Anthropic model name. Deprecated in favor of security.auth.anthropic.',
             showInDialog: false,
           },
         },

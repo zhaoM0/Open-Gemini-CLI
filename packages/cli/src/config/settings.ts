@@ -10,6 +10,7 @@ import { platform } from 'node:os';
 import * as dotenv from 'dotenv';
 import process from 'node:process';
 import {
+  AuthType,
   CoreEvent,
   FatalConfigError,
   GEMINI_DIR,
@@ -80,6 +81,12 @@ export const DEFAULT_EXCLUDED_ENV_VARS = ['DEBUG', 'DEBUG_MODE'];
 
 const AUTH_ENV_VAR_WHITELIST = [
   'GEMINI_API_KEY',
+  'OPENAI_API_KEY',
+  'OPENAI_BASE_URL',
+  'OPENAI_MODEL_NAME',
+  'ANTHROPIC_API_KEY',
+  'ANTHROPIC_BASE_URL',
+  'ANTHROPIC_MODEL_NAME',
   'GOOGLE_API_KEY',
   'GOOGLE_CLOUD_PROJECT',
   'GOOGLE_CLOUD_LOCATION',
@@ -199,6 +206,56 @@ export interface SettingsFile {
   path: string;
   rawJson?: string;
   readOnly?: boolean;
+}
+
+export type ProviderAuthConfig = {
+  apiKey?: string;
+  baseUrl?: string;
+  modelName?: string;
+};
+
+type ProviderConfigKey = 'openai' | 'anthropic';
+
+type AuthSettingsShape =
+  | NonNullable<NonNullable<Settings['security']>['auth']>
+  | NonNullable<NonNullable<MergedSettings['security']>['auth']>;
+
+export function getProviderConfig(
+  authSettings: AuthSettingsShape,
+  provider: ProviderConfigKey,
+): ProviderAuthConfig | undefined {
+  const providerConfig = authSettings[provider];
+  if (providerConfig) {
+    return providerConfig;
+  }
+
+  if (provider === 'openai') {
+    return {
+      apiKey: authSettings.openaiApiKey,
+      baseUrl: authSettings.openaiBaseUrl,
+      modelName: authSettings.openaiModelName,
+    };
+  }
+
+  return {
+    apiKey: authSettings.anthropicApiKey,
+    baseUrl: authSettings.anthropicBaseUrl,
+    modelName: authSettings.anthropicModelName,
+  };
+}
+
+export function getSelectedProviderConfig(
+  authSettings: AuthSettingsShape,
+): ProviderAuthConfig | undefined {
+  if (authSettings.selectedType === AuthType.USE_OPENAI) {
+    return getProviderConfig(authSettings, 'openai');
+  }
+
+  if (authSettings.selectedType === AuthType.USE_ANTHROPIC) {
+    return getProviderConfig(authSettings, 'anthropic');
+  }
+
+  return undefined;
 }
 
 function setNestedProperty(
@@ -611,6 +668,38 @@ export function loadEnvironment(
       }
     } catch (_e) {
       // Errors are ignored to match the behavior of `dotenv.config({ quiet: true })`.
+    }
+  }
+
+  // Persisted provider auth values from settings should be reflected in env vars.
+  // This allows OpenAI/Anthropic panel configuration in settings.json to work
+  // with existing auth/config initialization that reads process.env.
+  const authSettings = settings.security?.auth;
+  if (authSettings?.selectedType === 'openai') {
+    const providerConfig = getProviderConfig(authSettings, 'openai');
+    if (providerConfig?.apiKey) {
+      process.env['OPENAI_API_KEY'] = providerConfig.apiKey;
+    }
+    if (providerConfig?.baseUrl) {
+      process.env['OPENAI_BASE_URL'] = providerConfig.baseUrl;
+    }
+    if (providerConfig?.modelName) {
+      process.env['OPENAI_MODEL_NAME'] = providerConfig.modelName;
+      process.env['GEMINI_MODEL'] = providerConfig.modelName;
+    }
+  }
+
+  if (authSettings?.selectedType === 'anthropic') {
+    const providerConfig = getProviderConfig(authSettings, 'anthropic');
+    if (providerConfig?.apiKey) {
+      process.env['ANTHROPIC_API_KEY'] = providerConfig.apiKey;
+    }
+    if (providerConfig?.baseUrl) {
+      process.env['ANTHROPIC_BASE_URL'] = providerConfig.baseUrl;
+    }
+    if (providerConfig?.modelName) {
+      process.env['ANTHROPIC_MODEL_NAME'] = providerConfig.modelName;
+      process.env['GEMINI_MODEL'] = providerConfig.modelName;
     }
   }
 }

@@ -76,12 +76,14 @@ import {
   LoadedSettings,
   sanitizeEnvVar,
   createTestMergedSettings,
+  getProviderConfig,
 } from './settings.js';
 import {
   FatalConfigError,
   GEMINI_DIR,
   Storage,
   type MCPServerConfig,
+  AuthType,
 } from '@google/gemini-cli-core';
 import { updateSettingsFilePreservingFormat } from '../utils/commentJson.js';
 import {
@@ -1905,6 +1907,63 @@ describe('Settings Loading and Merging', () => {
       } finally {
         process.argv = originalArgv;
       }
+    });
+
+    it('applies persisted provider config to environment variables for the selected auth type', () => {
+      delete process.env['OPENAI_API_KEY'];
+      delete process.env['OPENAI_BASE_URL'];
+      delete process.env['OPENAI_MODEL_NAME'];
+      delete process.env['ANTHROPIC_API_KEY'];
+      delete process.env['ANTHROPIC_BASE_URL'];
+      delete process.env['ANTHROPIC_MODEL_NAME'];
+      delete process.env['GEMINI_MODEL'];
+
+      setup({ isFolderTrustEnabled: false, isWorkspaceTrustedValue: true });
+      const settings = createTestMergedSettings({
+        security: {
+          auth: {
+            selectedType: AuthType.USE_OPENAI,
+            openai: {
+              apiKey: 'settings-openai-key',
+              baseUrl: 'https://openai.from-settings/v1',
+              modelName: 'gpt-4.1',
+            },
+          },
+        },
+      });
+
+      loadEnvironment(settings, MOCK_WORKSPACE_DIR, isWorkspaceTrusted);
+
+      expect(process.env['OPENAI_API_KEY']).toEqual('settings-openai-key');
+      expect(process.env['OPENAI_BASE_URL']).toEqual(
+        'https://openai.from-settings/v1',
+      );
+      expect(process.env['OPENAI_MODEL_NAME']).toEqual('gpt-4.1');
+      expect(process.env['ANTHROPIC_API_KEY']).toBeUndefined();
+      expect(process.env['ANTHROPIC_BASE_URL']).toBeUndefined();
+      expect(process.env['ANTHROPIC_MODEL_NAME']).toBeUndefined();
+      expect(process.env['GEMINI_MODEL']).toEqual('gpt-4.1');
+    });
+
+    it('does not reuse legacy shared providerConfig after switching selected auth type', () => {
+      const authSettings = createTestMergedSettings({
+        security: {
+          auth: {
+            selectedType: AuthType.USE_ANTHROPIC,
+            providerConfig: {
+              apiKey: 'legacy-openai-key',
+              baseUrl: 'https://openai.example/v1',
+              modelName: 'gpt-4.1',
+            },
+          },
+        },
+      }).security.auth;
+
+      expect(getProviderConfig(authSettings, 'anthropic')).toEqual({
+        apiKey: undefined,
+        baseUrl: undefined,
+        modelName: undefined,
+      });
     });
   });
 
