@@ -6,11 +6,16 @@
 
 import { renderWithProviders } from '../../test-utils/render.js';
 import { DialogManager } from './DialogManager.js';
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { Text } from 'ink';
 import { type UIState } from '../contexts/UIStateContext.js';
 import { type RestartReason } from '../hooks/useIdeTrustListener.js';
-import { type IdeInfo } from '@google/gemini-cli-core';
+import { AuthType, type IdeInfo } from '@google/gemini-cli-core';
+import { createMockSettings } from '../../test-utils/settings.js';
+
+const mockApiProviderAuthDialog = vi.fn(
+  (_props: unknown) => <Text>ApiProviderAuthDialog</Text>,
+);
 
 // Mock child components
 vi.mock('../IdeIntegrationNudge.js', () => ({
@@ -40,6 +45,9 @@ vi.mock('../auth/AuthDialog.js', () => ({
 vi.mock('../auth/ApiAuthDialog.js', () => ({
   ApiAuthDialog: () => <Text>ApiAuthDialog</Text>,
 }));
+vi.mock('../auth/ApiProviderAuthDialog.js', () => ({
+  ApiProviderAuthDialog: (props: unknown) => mockApiProviderAuthDialog(props),
+}));
 vi.mock('./EditorSettingsDialog.js', () => ({
   EditorSettingsDialog: () => <Text>EditorSettingsDialog</Text>,
 }));
@@ -67,6 +75,10 @@ describe('DialogManager', () => {
     addItem: vi.fn(),
     terminalWidth: 100,
   };
+
+  beforeEach(() => {
+    mockApiProviderAuthDialog.mockClear();
+  });
 
   const baseUiState = {
     constrainHeight: false,
@@ -211,4 +223,61 @@ describe('DialogManager', () => {
       unmount();
     },
   );
+
+  it('renders ApiProviderAuthDialog for OpenAI when awaiting auth config', async () => {
+    const { lastFrame, waitUntilReady, unmount } = renderWithProviders(
+      <DialogManager {...defaultProps} />,
+      {
+        uiState: {
+          ...baseUiState,
+          isAwaitingApiKeyInput: true,
+        } as Partial<UIState> as UIState,
+        settings: createMockSettings({
+          security: {
+            auth: {
+              selectedType: AuthType.USE_OPENAI,
+            },
+          },
+        }),
+      },
+    );
+    await waitUntilReady();
+    expect(lastFrame()).toContain('ApiProviderAuthDialog');
+    unmount();
+  });
+
+  it('uses provider config from settings.json as dialog default values', async () => {
+    const { waitUntilReady, unmount } = renderWithProviders(
+      <DialogManager {...defaultProps} />,
+      {
+        uiState: {
+          ...baseUiState,
+          isAwaitingApiKeyInput: true,
+        } as Partial<UIState> as UIState,
+        settings: createMockSettings({
+          security: {
+            auth: {
+              selectedType: AuthType.USE_OPENAI,
+              openai: {
+                apiKey: 'settings-openai-key',
+                baseUrl: 'https://openai.from-settings/v1',
+                modelName: 'gpt-4.1',
+              },
+            },
+          },
+        }),
+      },
+    );
+    await waitUntilReady();
+
+    expect(mockApiProviderAuthDialog).toHaveBeenCalledWith(
+      expect.objectContaining({
+        authType: AuthType.USE_OPENAI,
+        defaultApiKey: 'settings-openai-key',
+        defaultBaseUrl: 'https://openai.from-settings/v1',
+        defaultModelName: 'gpt-4.1',
+      }),
+    );
+    unmount();
+  });
 });

@@ -9,6 +9,7 @@ import { authCommand } from './authCommand.js';
 import { type CommandContext } from './types.js';
 import { createMockCommandContext } from '../../test-utils/mockCommandContext.js';
 import { SettingScope } from '../../config/settings.js';
+import { AuthType } from '@google/gemini-cli-core';
 
 vi.mock('@google/gemini-cli-core', async () => {
   const actual = await vi.importActual('@google/gemini-cli-core');
@@ -22,10 +23,17 @@ describe('authCommand', () => {
   let mockContext: CommandContext;
 
   beforeEach(() => {
+    delete process.env['OPENAI_API_KEY'];
+    delete process.env['OPENAI_BASE_URL'];
+    delete process.env['ANTHROPIC_API_KEY'];
+    delete process.env['ANTHROPIC_BASE_URL'];
+
     mockContext = createMockCommandContext({
       services: {
         config: {
           getGeminiClient: vi.fn(),
+          refreshAuth: vi.fn(),
+          setModel: vi.fn(),
         },
       },
     });
@@ -41,12 +49,12 @@ describe('authCommand', () => {
     expect(authCommand.subCommands?.[1]?.name).toBe('logout');
   });
 
-  it('should return a dialog action to open the auth dialog when called with no args', () => {
+  it('should return a dialog action to open the auth dialog when called with no args', async () => {
     if (!authCommand.action) {
       throw new Error('The auth command must have an action.');
     }
 
-    const result = authCommand.action(mockContext, '');
+    const result = await authCommand.action(mockContext, '');
 
     expect(result).toEqual({
       type: 'dialog',
@@ -60,11 +68,116 @@ describe('authCommand', () => {
   });
 
   describe('auth login subcommand', () => {
-    it('should return auth dialog action', () => {
+    it('should return auth dialog action when args are empty', async () => {
       const loginCommand = authCommand.subCommands?.[0];
       expect(loginCommand?.name).toBe('login');
-      const result = loginCommand!.action!(mockContext, '');
+      const result = await loginCommand!.action!(mockContext, '');
       expect(result).toEqual({ type: 'dialog', dialog: 'auth' });
+    });
+
+    it('should support openai login with api_key/base_url/model_name arguments', async () => {
+      const loginCommand = authCommand.subCommands?.[0];
+      const result = await loginCommand!.action!(
+        mockContext,
+        'openai --api-key test-openai-key --base-url https://openai.local/v1 --model-name gpt-4.1',
+      );
+
+      expect(mockContext.services.settings.setValue).toHaveBeenCalledWith(
+        SettingScope.User,
+        'security.auth.selectedType',
+        AuthType.USE_OPENAI,
+      );
+      expect(mockContext.services.settings.setValue).toHaveBeenCalledWith(
+        SettingScope.User,
+        'security.auth.openai',
+        {
+          apiKey: 'test-openai-key',
+          baseUrl: 'https://openai.local/v1',
+          modelName: 'gpt-4.1',
+        },
+      );
+      expect(mockContext.services.config?.setModel).toHaveBeenCalledWith(
+        'gpt-4.1',
+        false,
+      );
+      expect(mockContext.services.config?.refreshAuth).toHaveBeenCalledWith(
+        AuthType.USE_OPENAI,
+        'test-openai-key',
+        'https://openai.local/v1',
+      );
+      expect(process.env['OPENAI_API_KEY']).toBe('test-openai-key');
+      expect(process.env['OPENAI_BASE_URL']).toBe('https://openai.local/v1');
+      expect(process.env['OPENAI_MODEL_NAME']).toBe('gpt-4.1');
+      expect(result).toEqual({
+        type: 'message',
+        messageType: 'info',
+        content:
+          'Authentication updated (auth=openai, api_key=***, base_url=https://openai.local/v1, model_name=gpt-4.1).',
+      });
+    });
+
+    it('should support underscore-style options', async () => {
+      const loginCommand = authCommand.subCommands?.[0];
+      const result = await loginCommand!.action!(
+        mockContext,
+        'anthropic --api_key test-anthropic-key --base_url https://anthropic.local/v1 --model_name claude-3-7-sonnet',
+      );
+
+      expect(mockContext.services.settings.setValue).toHaveBeenCalledWith(
+        SettingScope.User,
+        'security.auth.selectedType',
+        AuthType.USE_ANTHROPIC,
+      );
+      expect(mockContext.services.settings.setValue).toHaveBeenCalledWith(
+        SettingScope.User,
+        'security.auth.anthropic',
+        {
+          apiKey: 'test-anthropic-key',
+          baseUrl: 'https://anthropic.local/v1',
+          modelName: 'claude-3-7-sonnet',
+        },
+      );
+      expect(mockContext.services.config?.refreshAuth).toHaveBeenCalledWith(
+        AuthType.USE_ANTHROPIC,
+        'test-anthropic-key',
+        'https://anthropic.local/v1',
+      );
+      expect(process.env['ANTHROPIC_MODEL_NAME']).toBe('claude-3-7-sonnet');
+      expect(result).toEqual({
+        type: 'message',
+        messageType: 'info',
+        content:
+          'Authentication updated (auth=anthropic, api_key=***, base_url=https://anthropic.local/v1, model_name=claude-3-7-sonnet).',
+      });
+    });
+
+    it('should return error message for unknown provider', async () => {
+      const loginCommand = authCommand.subCommands?.[0];
+      const result = await loginCommand!.action!(mockContext, 'invalid-provider');
+
+      expect(result).toEqual(
+        expect.objectContaining({
+          type: 'message',
+          messageType: 'error',
+        }),
+      );
+      if (result?.type === 'message') {
+        expect(result.content).toContain('Unknown auth provider');
+      }
+    });
+
+    it('should return error message for missing --api-key value', async () => {
+      const loginCommand = authCommand.subCommands?.[0];
+      const result = await loginCommand!.action!(
+        mockContext,
+        'openai --api-key --base-url https://openai.local/v1',
+      );
+
+      expect(result).toEqual({
+        type: 'message',
+        messageType: 'error',
+        content: 'Missing value for --api-key.',
+      });
     });
   });
 

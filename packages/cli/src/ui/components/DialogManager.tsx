@@ -15,6 +15,7 @@ import { AuthInProgress } from '../auth/AuthInProgress.js';
 import { AuthDialog } from '../auth/AuthDialog.js';
 import { BannedAccountDialog } from '../auth/BannedAccountDialog.js';
 import { ApiAuthDialog } from '../auth/ApiAuthDialog.js';
+import { ApiProviderAuthDialog } from '../auth/ApiProviderAuthDialog.js';
 import { EditorSettingsDialog } from './EditorSettingsDialog.js';
 import { PrivacyNotice } from '../privacy/PrivacyNotice.js';
 import { ProQuotaDialog } from './ProQuotaDialog.js';
@@ -37,6 +38,8 @@ import { IdeTrustChangeDialog } from './IdeTrustChangeDialog.js';
 import { NewAgentsNotification } from './NewAgentsNotification.js';
 import { AgentConfigDialog } from './AgentConfigDialog.js';
 import { PolicyUpdateDialog } from './PolicyUpdateDialog.js';
+import { AuthType } from '@google/gemini-cli-core';
+import { getProviderConfig } from '../../config/settings.js';
 
 interface DialogManagerProps {
   addItem: UseHistoryManagerReturn['addItem'];
@@ -289,6 +292,44 @@ export const DialogManager = ({
     );
   }
   if (uiState.isAwaitingApiKeyInput) {
+    const selectedAuthType = settings.merged.security.auth.selectedType;
+    if (
+      selectedAuthType === AuthType.USE_OPENAI ||
+      selectedAuthType === AuthType.USE_ANTHROPIC
+    ) {
+      const isOpenAI = selectedAuthType === AuthType.USE_OPENAI;
+      const providerConfig = getProviderConfig(
+        settings.merged.security.auth,
+        isOpenAI ? 'openai' : 'anthropic',
+      );
+      const defaultApiKey = isOpenAI
+        ? (providerConfig?.apiKey ?? process.env['OPENAI_API_KEY'] ?? '')
+        : (providerConfig?.apiKey ?? process.env['ANTHROPIC_API_KEY'] ?? '');
+      const defaultBaseUrl = isOpenAI
+        ? (providerConfig?.baseUrl ?? process.env['OPENAI_BASE_URL'] ?? '')
+        : (providerConfig?.baseUrl ?? process.env['ANTHROPIC_BASE_URL'] ?? '');
+      const defaultModelName = isOpenAI
+        ? (providerConfig?.modelName ?? process.env['OPENAI_MODEL_NAME'] ?? '')
+        : (providerConfig?.modelName ??
+          process.env['ANTHROPIC_MODEL_NAME'] ??
+          '');
+
+      return (
+        <Box flexDirection="column">
+          <ApiProviderAuthDialog
+            key={`${selectedAuthType}:${defaultApiKey}:${defaultBaseUrl}:${defaultModelName}`}
+            authType={selectedAuthType}
+            onSubmit={uiActions.handleApiKeySubmit}
+            onCancel={uiActions.handleApiKeyCancel}
+            error={uiState.authError}
+            defaultApiKey={defaultApiKey}
+            defaultBaseUrl={defaultBaseUrl}
+            defaultModelName={defaultModelName}
+          />
+        </Box>
+      );
+    }
+
     return (
       <Box flexDirection="column">
         <ApiAuthDialog
