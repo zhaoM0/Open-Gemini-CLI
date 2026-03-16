@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { safeJsonParse } from '../../utils/safeJsonParse.js';
+import { safeJsonParseObject } from '../../utils/safeJsonParse.js';
 
 /**
  * Type definition for the result of parsing a JSON chunk in tool calls
@@ -262,10 +262,10 @@ export class StreamingToolCallParser {
               args = JSON.parse(buffer + '"');
             } catch {
               // If all parsing fails, use safeJsonParse as fallback
-              args = safeJsonParse(buffer, {});
+              args = safeJsonParseObject(buffer);
             }
           } else {
-            args = safeJsonParse(buffer, {});
+            args = safeJsonParseObject(buffer);
           }
         }
 

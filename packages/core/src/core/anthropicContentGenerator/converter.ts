@@ -19,7 +19,7 @@ import type {
 } from '@google/genai';
 import { FinishReason, GenerateContentResponse } from '@google/genai';
 import type Anthropic from '@anthropic-ai/sdk';
-import { safeJsonParse } from '../../utils/safeJsonParse.js';
+import { safeJsonParseObject } from '../../utils/safeJsonParse.js';
 import {
   convertSchema,
   type SchemaComplianceMode,
@@ -493,7 +493,7 @@ export class AnthropicContentConverter {
       return input as Record<string, unknown>;
     }
     if (typeof input === 'string') {
-      return safeJsonParse(input, {});
+      return safeJsonParseObject(input);
     }
     return {};
   }

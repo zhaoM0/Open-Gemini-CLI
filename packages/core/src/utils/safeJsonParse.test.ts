@@ -108,8 +108,7 @@ describe('safeJsonParse', () => {
 
       const result = safeJsonParse(invalidJson);
 
-      // jsonrepair returns the original string for completely invalid JSON
-      expect(result).toEqual('invalid json');
+      expect(result).toBeUndefined();
     });
 
     it('should return custom fallback when parsing fails', () => {
@@ -118,8 +117,7 @@ describe('safeJsonParse', () => {
 
       const result = safeJsonParse(invalidJson, customFallback);
 
-      // jsonrepair returns the original string for completely invalid JSON
-      expect(result).toEqual('invalid json');
+      expect(result).toEqual(customFallback);
     });
   });
 
@@ -129,6 +127,10 @@ describe('safeJsonParse', () => {
       const result = safeJsonParse<{ name: string; value: number }>(validJson);
 
       expect(result).toEqual({ name: 'test', value: 123 });
+      expect(result).toBeDefined();
+      if (!result) {
+        throw new Error('Expected parsed JSON result');
+      }
       // TypeScript should infer the correct type
       expect(typeof result.name).toBe('string');
       expect(typeof result.value).toBe('number');
@@ -140,10 +142,9 @@ describe('safeJsonParse', () => {
 
       const result = safeJsonParse(invalidJson, fallback);
 
-      // jsonrepair returns the original string for completely invalid JSON
-      expect(result).toEqual('invalid json');
+      expect(result).toEqual(fallback);
       // TypeScript should preserve the fallback type
-      expect(typeof result).toBe('string');
+      expect(result.error).toBe('fallback');
     });
   });
 });

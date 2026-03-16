@@ -26,7 +26,7 @@ type MessageCreateParamsNonStreaming =
 type MessageCreateParamsStreaming = Anthropic.MessageCreateParamsStreaming;
 type RawMessageStreamEvent = Anthropic.RawMessageStreamEvent;
 import { RequestTokenEstimator } from '../../utils/request-tokenizer/index.js';
-import { safeJsonParse } from '../../utils/safeJsonParse.js';
+import { safeJsonParseObject } from '../../utils/safeJsonParse.js';
 import { AnthropicContentConverter } from './converter.js';
 import { buildRuntimeFetchOptions } from '../../utils/runtimeFetchOptions.js';
 import { DEFAULT_TIMEOUT } from '../openaiContentGenerator/constants.js';
@@ -384,7 +384,7 @@ export class AnthropicContentGenerator implements ContentGenerator {
           const index = event.index ?? 0;
           const blockState = blocks.get(index);
           if (blockState?.type === 'tool_use') {
-            const args = safeJsonParse(blockState.inputJson || '{}', {});
+            const args = safeJsonParseObject(blockState.inputJson || '{}');
             const chunk = this.buildGeminiChunk(
               {
                 functionCall: {

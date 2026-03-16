@@ -8,6 +8,10 @@ import { createDebugLogger } from './debugLogger.js';
 
 const debugLogger = createDebugLogger('JSON_PARSE');
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
 /**
  * Safely parse JSON string with a lightweight malformed-JSON fallback.
  * This function attempts to parse JSON normally first, and if that fails,
@@ -17,6 +21,10 @@ const debugLogger = createDebugLogger('JSON_PARSE');
  * @param fallbackValue - The value to return if parsing fails completely
  * @returns The parsed object or the fallback value
  */
+export function safeJsonParse<T = Record<string, unknown>>(
+  jsonString: string,
+): T | undefined;
+export function safeJsonParse<T>(jsonString: string, fallbackValue: T): T;
 export function safeJsonParse<T = Record<string, unknown>>(
   jsonString: string,
   fallbackValue?: T,
@@ -54,4 +62,12 @@ export function safeJsonParse<T = Record<string, unknown>>(
       return fallbackValue;
     }
   }
+}
+
+export function safeJsonParseObject(
+  jsonString: string,
+  fallbackValue: Record<string, unknown> = {},
+): Record<string, unknown> {
+  const parsed = safeJsonParse<unknown>(jsonString, fallbackValue);
+  return isRecord(parsed) ? parsed : fallbackValue;
 }

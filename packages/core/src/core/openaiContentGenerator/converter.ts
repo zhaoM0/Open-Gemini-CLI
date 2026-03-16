@@ -19,7 +19,7 @@ import type {
 } from '@google/genai';
 import { GenerateContentResponse, FinishReason } from '@google/genai';
 import type OpenAI from 'openai';
-import { safeJsonParse } from '../../utils/safeJsonParse.js';
+import { safeJsonParseObject } from '../../utils/safeJsonParse.js';
 import { createDebugLogger } from '../../utils/debugLogger.js';
 import type { InputModalities } from '../contentGenerator.js';
 import { StreamingToolCallParser } from './streamingToolCallParser.js';
@@ -845,7 +845,7 @@ export class OpenAIContentConverter {
         if ('function' in toolCall && toolCall.function) {
           let args: Record<string, unknown> = {};
           if (toolCall.function.arguments) {
-            args = safeJsonParse(toolCall.function.arguments, {});
+            args = safeJsonParseObject(toolCall.function.arguments);
           }
 
           parts.push({
