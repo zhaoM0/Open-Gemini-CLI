@@ -19,6 +19,7 @@ import { type PermissionsDialogProps } from '../components/PermissionsModifyTrus
 import type { SessionInfo } from '../../utils/sessionUtils.js';
 import { type NewAgentsChoice } from '../components/NewAgentsNotification.js';
 import type { OverageMenuIntent, EmptyWalletIntent } from './UIStateContext.js';
+import type { ProviderAuthConfigPayload } from '../auth/ApiProviderAuthDialog.js';
 
 export interface UIActions {
   handleThemeSelect: (
@@ -71,7 +72,9 @@ export interface UIActions {
   handleDeleteSession: (session: SessionInfo) => Promise<void>;
   setQueueErrorMessage: (message: string | null) => void;
   popAllMessages: () => string | undefined;
-  handleApiKeySubmit: (apiKey: string) => Promise<void>;
+  handleApiKeySubmit: (
+    payload: string | ProviderAuthConfigPayload,
+  ) => Promise<void>;
   handleApiKeyCancel: () => void;
   setBannerVisible: (visible: boolean) => void;
   setShortcutsHelpVisible: (visible: boolean) => void;

@@ -168,6 +168,7 @@ import { shouldDismissShortcutsHelpOnHotkey } from './utils/shortcutsHelp.js';
 import { useSuspend } from './hooks/useSuspend.js';
 import { useRunEventNotifications } from './hooks/useRunEventNotifications.js';
 import { isNotificationsEnabled } from '../utils/terminalNotifications.js';
+import type { ProviderAuthConfigPayload } from './auth/ApiProviderAuthDialog.js';
 
 function isToolExecuting(pendingHistoryItems: HistoryItemWithoutId[]) {
   return pendingHistoryItems.some((item) => {
@@ -801,13 +802,139 @@ Logging in with Google... Restarting Gemini CLI to continue.
   );
 
   const handleApiKeySubmit = useCallback(
-    async (apiKey: string) => {
+    async (payload: string | ProviderAuthConfigPayload) => {
       try {
         onAuthError(null);
+        const selectedAuthType = settings.merged.security.auth.selectedType;
+        const apiKey =
+          typeof payload === 'string' ? payload : payload.apiKey ?? '';
+        const baseUrl =
+          typeof payload === 'string' ? undefined : payload.baseUrl?.trim();
+        const modelName =
+          typeof payload === 'string' ? undefined : payload.modelName?.trim();
+
         if (!apiKey.trim() && apiKey.length > 1) {
           onAuthError(
             'API key cannot be empty string with length greater than 1.',
           );
+          return;
+        }
+
+        if (selectedAuthType === AuthType.USE_OPENAI) {
+          const finalApiKey = apiKey.trim();
+          if (!finalApiKey) {
+            onAuthError('OpenAI API key is required.');
+            return;
+          }
+          settings.setValue(
+            SettingScope.User,
+            'security.auth.openai',
+            {
+              apiKey: finalApiKey,
+              baseUrl: baseUrl || undefined,
+              modelName: modelName || undefined,
+            },
+          );
+          settings.setValue(
+            SettingScope.User,
+            'security.auth.providerConfig',
+            undefined,
+          );
+          settings.setValue(SettingScope.User, 'security.auth.openaiApiKey', undefined);
+          settings.setValue(SettingScope.User, 'security.auth.openaiBaseUrl', undefined);
+          settings.setValue(SettingScope.User, 'security.auth.openaiModelName', undefined);
+          settings.setValue(
+            SettingScope.User,
+            'security.auth.anthropicApiKey',
+            undefined,
+          );
+          settings.setValue(
+            SettingScope.User,
+            'security.auth.anthropicBaseUrl',
+            undefined,
+          );
+          settings.setValue(
+            SettingScope.User,
+            'security.auth.anthropicModelName',
+            undefined,
+          );
+          process.env['OPENAI_API_KEY'] = finalApiKey;
+          if (baseUrl) {
+            process.env['OPENAI_BASE_URL'] = baseUrl;
+          } else {
+            delete process.env['OPENAI_BASE_URL'];
+          }
+          if (modelName) {
+            process.env['OPENAI_MODEL_NAME'] = modelName;
+            process.env['GEMINI_MODEL'] = modelName;
+            config.setModel(modelName, false);
+          } else {
+            delete process.env['OPENAI_MODEL_NAME'];
+          }
+
+          await config.refreshAuth(AuthType.USE_OPENAI, finalApiKey, baseUrl);
+          setAuthState(AuthState.Authenticated);
+          return;
+        }
+
+        if (selectedAuthType === AuthType.USE_ANTHROPIC) {
+          const finalApiKey = apiKey.trim();
+          if (!finalApiKey) {
+            onAuthError('Anthropic API key is required.');
+            return;
+          }
+          settings.setValue(
+            SettingScope.User,
+            'security.auth.anthropic',
+            {
+              apiKey: finalApiKey,
+              baseUrl: baseUrl || undefined,
+              modelName: modelName || undefined,
+            },
+          );
+          settings.setValue(
+            SettingScope.User,
+            'security.auth.providerConfig',
+            undefined,
+          );
+          settings.setValue(SettingScope.User, 'security.auth.openaiApiKey', undefined);
+          settings.setValue(SettingScope.User, 'security.auth.openaiBaseUrl', undefined);
+          settings.setValue(SettingScope.User, 'security.auth.openaiModelName', undefined);
+          settings.setValue(
+            SettingScope.User,
+            'security.auth.anthropicApiKey',
+            undefined,
+          );
+          settings.setValue(
+            SettingScope.User,
+            'security.auth.anthropicBaseUrl',
+            undefined,
+          );
+          settings.setValue(
+            SettingScope.User,
+            'security.auth.anthropicModelName',
+            undefined,
+          );
+          process.env['ANTHROPIC_API_KEY'] = finalApiKey;
+          if (baseUrl) {
+            process.env['ANTHROPIC_BASE_URL'] = baseUrl;
+          } else {
+            delete process.env['ANTHROPIC_BASE_URL'];
+          }
+          if (modelName) {
+            process.env['ANTHROPIC_MODEL_NAME'] = modelName;
+            process.env['GEMINI_MODEL'] = modelName;
+            config.setModel(modelName, false);
+          } else {
+            delete process.env['ANTHROPIC_MODEL_NAME'];
+          }
+
+          await config.refreshAuth(
+            AuthType.USE_ANTHROPIC,
+            finalApiKey,
+            baseUrl,
+          );
+          setAuthState(AuthState.Authenticated);
           return;
         }
 
@@ -821,7 +948,7 @@ Logging in with Google... Restarting Gemini CLI to continue.
         );
       }
     },
-    [setAuthState, onAuthError, reloadApiKey, config],
+    [setAuthState, onAuthError, reloadApiKey, config, settings],
   );
 
   const handleApiKeyCancel = useCallback(() => {
@@ -853,10 +980,12 @@ Logging in with Google... Restarting Gemini CLI to continue.
       settings.merged.security.auth.selectedType &&
       !settings.merged.security.auth.useExternal
     ) {
-      // We skip validation for Gemini API key here because it might be stored
-      // in the keychain, which we can't check synchronously.
-      // The useAuth hook handles validation for this case.
-      if (settings.merged.security.auth.selectedType === AuthType.USE_GEMINI) {
+      // API key-based providers are validated in useAuth and auth panel flow.
+      if (
+        settings.merged.security.auth.selectedType === AuthType.USE_GEMINI ||
+        settings.merged.security.auth.selectedType === AuthType.USE_OPENAI ||
+        settings.merged.security.auth.selectedType === AuthType.USE_ANTHROPIC
+      ) {
         return;
       }
 
