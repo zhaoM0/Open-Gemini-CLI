@@ -6,5 +6,10 @@
   },
   "general": {
     "devtools": true
+  },
+  "skills": {
+    "disabled": [
+      "pptx"
+    ]
   }
 }
