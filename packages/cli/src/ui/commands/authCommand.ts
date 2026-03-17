@@ -216,7 +216,11 @@ async function loginWithArgs(
       'security.auth.providerConfig',
       undefined,
     );
-    settings.setValue(SettingScope.User, 'security.auth.openaiApiKey', undefined);
+    settings.setValue(
+      SettingScope.User,
+      'security.auth.openaiApiKey',
+      undefined,
+    );
     settings.setValue(
       SettingScope.User,
       'security.auth.openaiBaseUrl',
@@ -264,9 +268,9 @@ async function loginWithArgs(
 }
 
 const authLoginCommand: SlashCommand = {
-  name: 'login',
-  description:
-    'Login or change auth. Usage: /auth login <provider> [--api-key ...] [--base-url ...] [--model-name ...]',
+  name: 'signin',
+  altNames: ['login'],
+  description: 'Sign in or change the authentication method',
   kind: CommandKind.BUILT_IN,
   autoExecute: true,
   action: async (
@@ -301,8 +305,9 @@ const authLoginCommand: SlashCommand = {
 };
 
 const authLogoutCommand: SlashCommand = {
-  name: 'logout',
-  description: 'Log out and clear all cached credentials',
+  name: 'signout',
+  altNames: ['logout'],
+  description: 'Sign out and clear all cached credentials',
   kind: CommandKind.BUILT_IN,
   action: async (context, _args): Promise<LogoutActionReturn> => {
     await clearCachedCredentialFile();

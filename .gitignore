@@ -63,4 +63,4 @@ gemini-debug.log
 .eslintcache
 evals/logs/
 
-packages/core/src/core_ref/
+temp_agents/

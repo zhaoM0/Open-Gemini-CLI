@@ -41,11 +41,12 @@ const API_KEY_AUTH_HINTS: ReadonlyArray<{
 ];
 
 function buildApiKeySelectionHint(): string | null {
-  const hints = API_KEY_AUTH_HINTS.filter(({ envVar }) => !!process.env[envVar])
-    .map(
-      ({ envVar, label }) =>
-        `Existing API key detected (${envVar}). Select "${label}" option to use it.`,
-    );
+  const hints = API_KEY_AUTH_HINTS.filter(
+    ({ envVar }) => !!process.env[envVar],
+  ).map(
+    ({ envVar, label }) =>
+      `Existing API key detected (${envVar}). Select "${label}" option to use it.`,
+  );
 
   if (hints.length === 0) {
     return null;
@@ -132,7 +133,9 @@ export const useAuthCommand = (
 
       const authType = settings.merged.security.auth.selectedType;
       if (!authType) {
-        onAuthError(buildApiKeySelectionHint() ?? 'No authentication method selected.');
+        onAuthError(
+          buildApiKeySelectionHint() ?? 'No authentication method selected.',
+        );
         return;
       }
 
@@ -193,7 +196,7 @@ export const useAuthCommand = (
           // Show the error message directly without "Failed to login" prefix
           onAuthError(getErrorMessage(e));
         } else {
-          onAuthError(`Failed to login. Message: ${getErrorMessage(e)}`);
+          onAuthError(`Failed to sign in. Message: ${getErrorMessage(e)}`);
         }
       }
     })();

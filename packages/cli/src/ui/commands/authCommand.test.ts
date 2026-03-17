@@ -42,11 +42,13 @@ describe('authCommand', () => {
     vi.clearAllMocks();
   });
 
-  it('should have subcommands: login and logout', () => {
+  it('should have subcommands: signin and signout', () => {
     expect(authCommand.subCommands).toBeDefined();
     expect(authCommand.subCommands).toHaveLength(2);
-    expect(authCommand.subCommands?.[0]?.name).toBe('login');
-    expect(authCommand.subCommands?.[1]?.name).toBe('logout');
+    expect(authCommand.subCommands?.[0]?.name).toBe('signin');
+    expect(authCommand.subCommands?.[0]?.altNames).toContain('login');
+    expect(authCommand.subCommands?.[1]?.name).toBe('signout');
+    expect(authCommand.subCommands?.[1]?.altNames).toContain('logout');
   });
 
   it('should return a dialog action to open the auth dialog when called with no args', async () => {
@@ -68,10 +70,10 @@ describe('authCommand', () => {
   });
 
   describe('auth login subcommand', () => {
-    it('should return auth dialog action when args are empty', async () => {
+    it('should return auth dialog action', () => {
       const loginCommand = authCommand.subCommands?.[0];
       expect(loginCommand?.name).toBe('login');
-      const result = await loginCommand!.action!(mockContext, '');
+      const result = loginCommand!.action!(mockContext, '');
       expect(result).toEqual({ type: 'dialog', dialog: 'auth' });
     });
 
@@ -153,7 +155,10 @@ describe('authCommand', () => {
 
     it('should return error message for unknown provider', async () => {
       const loginCommand = authCommand.subCommands?.[0];
-      const result = await loginCommand!.action!(mockContext, 'invalid-provider');
+      const result = await loginCommand!.action!(
+        mockContext,
+        'invalid-provider',
+      );
 
       expect(result).toEqual(
         expect.objectContaining({
@@ -181,10 +186,10 @@ describe('authCommand', () => {
     });
   });
 
-  describe('auth logout subcommand', () => {
+  describe('auth signout subcommand', () => {
     it('should clear cached credentials', async () => {
       const logoutCommand = authCommand.subCommands?.[1];
-      expect(logoutCommand?.name).toBe('logout');
+      expect(logoutCommand?.name).toBe('signout');
 
       const { clearCachedCredentialFile } = await import(
         '@google/gemini-cli-core'
