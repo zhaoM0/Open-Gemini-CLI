@@ -13,7 +13,8 @@ import { TextInput } from '../components/shared/TextInput.js';
 import { useTextBuffer } from '../components/shared/text-buffer.js';
 import { useUIState } from '../contexts/UIStateContext.js';
 import { useKeypress } from '../hooks/useKeypress.js';
-import { keyMatchers, Command } from '../keyMatchers.js';
+import { useKeyMatchers } from '../hooks/useKeyMatchers.js';
+import { Command } from '../key/keyMatchers.js';
 
 export interface ProviderAuthConfigPayload {
   apiKey: string;
@@ -33,7 +34,9 @@ interface ApiProviderAuthDialogProps {
 
 type ActiveField = 0 | 1 | 2;
 
-function getProviderName(authType: AuthType.USE_OPENAI | AuthType.USE_ANTHROPIC) {
+function getProviderName(
+  authType: AuthType.USE_OPENAI | AuthType.USE_ANTHROPIC,
+) {
   return authType === AuthType.USE_OPENAI ? 'OpenAI' : 'Anthropic';
 }
 
@@ -57,6 +60,7 @@ export function ApiProviderAuthDialog({
   const { terminalWidth } = useUIState();
   const viewportWidth = terminalWidth - 8;
   const providerName = getProviderName(authType);
+  const keyMatchers = useKeyMatchers();
 
   const [activeField, setActiveField] = useState<ActiveField>(0);
 
@@ -148,7 +152,8 @@ export function ApiProviderAuthDialog({
           settings.json and applied to environment variables.
         </Text>
         <Text color={theme.text.secondary}>
-          Get API key: <Text color={theme.text.link}>{getProviderHelpUrl(authType)}</Text>
+          Get API key:{' '}
+          <Text color={theme.text.link}>{getProviderHelpUrl(authType)}</Text>
         </Text>
       </Box>
 
@@ -217,8 +222,8 @@ export function ApiProviderAuthDialog({
 
       <Box marginTop={1}>
         <Text color={theme.text.secondary}>
-          (Press Enter or ↓ to move next, ↑ to move previous, submit on the
-          last field, Esc to cancel)
+          (Press Enter or ↓ to move next, ↑ to move previous, submit on the last
+          field, Esc to cancel)
         </Text>
       </Box>
     </Box>

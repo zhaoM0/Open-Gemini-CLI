@@ -112,7 +112,7 @@ import { computeTerminalTitle } from '../utils/windowTitle.js';
 import { useTextBuffer } from './components/shared/text-buffer.js';
 import { useLogger } from './hooks/useLogger.js';
 import { useGeminiStream } from './hooks/useGeminiStream.js';
-import { type BackgroundShell } from './hooks/shellCommandProcessor.js';
+import { type BackgroundTask as BackgroundShell } from './hooks/useExecutionLifecycle.js';
 import { useVim } from './hooks/vim.js';
 import { type LoadableSettingScope, SettingScope } from '../config/settings.js';
 import { type InitializationResult } from '../core/initializer.js';
@@ -153,7 +153,7 @@ import { useInputHistoryStore } from './hooks/useInputHistoryStore.js';
 import { useBanner } from './hooks/useBanner.js';
 import { useTerminalSetupPrompt } from './utils/terminalSetup.js';
 import { useHookDisplayState } from './hooks/useHookDisplayState.js';
-import { useBackgroundShellManager } from './hooks/useBackgroundShellManager.js';
+import { useBackgroundTaskManager as useBackgroundShellManager } from './hooks/useBackgroundTaskManager.js';
 import {
   WARNING_PROMPT_DURATION_MS,
   QUEUE_ERROR_DISPLAY_DURATION_MS,
@@ -552,8 +552,7 @@ export const AppContainer = (props: AppContainerProps) => {
     };
   }, [settings]);
 
-  const { consoleMessages, clearConsoleMessages: clearConsoleMessagesState } =
-    useConsoleMessages();
+  const consoleMessages = useConsoleMessages();
 
   const mainAreaWidth = calculateMainAreaWidth(terminalWidth, config);
   // Derive widths for InputPrompt using shared helper
@@ -746,7 +745,7 @@ export const AppContainer = (props: AppContainerProps) => {
   // Wrap handleDeleteSession to return a Promise for UIActions interface
   const handleDeleteSession = useCallback(
     async (session: SessionInfo): Promise<void> => {
-      handleDeleteSessionSync(session);
+      void handleDeleteSessionSync(session);
     },
     [handleDeleteSessionSync],
   );
@@ -1256,12 +1255,12 @@ Logging in with Google... Restarting Gemini CLI to continue.
     activePtyId,
     loopDetectionConfirmationRequest,
     lastOutputTime,
-    backgroundShellCount,
-    isBackgroundShellVisible,
-    toggleBackgroundShell,
-    backgroundCurrentShell,
-    backgroundShells,
-    dismissBackgroundShell,
+    backgroundTaskCount: backgroundShellCount,
+    isBackgroundTaskVisible: isBackgroundShellVisible,
+    toggleBackgroundTasks: toggleBackgroundShell,
+    backgroundCurrentExecution: backgroundCurrentShell,
+    backgroundTasks: backgroundShells,
+    dismissBackgroundTask: dismissBackgroundShell,
     retryStatus,
   } = useGeminiStream(
     config.getGeminiClient(),
@@ -1290,15 +1289,15 @@ Logging in with Google... Restarting Gemini CLI to continue.
   backgroundShellsRef.current = backgroundShells;
 
   const {
-    activeBackgroundShellPid,
-    setIsBackgroundShellListOpen,
-    isBackgroundShellListOpen,
-    setActiveBackgroundShellPid,
-    backgroundShellHeight,
+    activeBackgroundTaskPid: activeBackgroundShellPid,
+    setIsBackgroundTaskListOpen: setIsBackgroundShellListOpen,
+    isBackgroundTaskListOpen: isBackgroundShellListOpen,
+    setActiveBackgroundTaskPid: setActiveBackgroundShellPid,
+    backgroundTaskHeight: backgroundShellHeight,
   } = useBackgroundShellManager({
-    backgroundShells,
-    backgroundShellCount,
-    isBackgroundShellVisible,
+    backgroundTasks: backgroundShells,
+    backgroundTaskCount: backgroundShellCount,
+    isBackgroundTaskVisible: isBackgroundShellVisible,
     activePtyId,
     embeddedShellFocused,
     setEmbeddedShellFocused,
@@ -1513,15 +1512,8 @@ Logging in with Google... Restarting Gemini CLI to continue.
     // Explicitly hide the expansion hint and clear its x-second timer when clearing the screen.
     triggerExpandHint(null);
     historyManager.clearItems();
-    clearConsoleMessagesState();
     refreshStatic();
-  }, [
-    historyManager,
-    clearConsoleMessagesState,
-    refreshStatic,
-    reset,
-    triggerExpandHint,
-  ]);
+  }, [historyManager, refreshStatic, reset, triggerExpandHint]);
 
   const { handleInput: vimHandleInput } = useVim(buffer, handleFinalSubmit);
 
